@@ -155,6 +155,8 @@ if (is_string($fileId) && $fileId !== '') {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font untuk background Story (Pacifico, Caveat, Permanent Marker, Playfair) -->
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
       theme: {
@@ -422,16 +424,16 @@ if (is_string($fileId) && $fileId !== '') {
           <div id="storyLayoutButtons" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5"></div>
         </div>
 
-        <!-- 3. Background Natal Story IG -->
+        <!-- 3. Background Story IG -->
         <div class="space-y-2.5">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wider text-zinc-600">3. Background Natal (Story IG)</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-zinc-600">3. Background Story IG</span>
             <label class="inline-flex items-center gap-1 px-2 py-0.5 border border-zinc-300 bg-zinc-50 hover:bg-zinc-100 cursor-pointer text-[11px] font-semibold text-zinc-700">
               <input id="storyBgPicker" type="color" value="#0F2F24" class="w-3.5 h-3.5 p-0 border-0 bg-transparent cursor-pointer">
               <span>Polos</span>
             </label>
           </div>
-          <div id="storyBgButtons" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5"></div>
+          <div id="storyBgButtons" class="grid grid-cols-5 gap-1.5"></div>
         </div>
 
         <!-- 4. Download -->
@@ -541,7 +543,7 @@ if (is_string($fileId) && $fileId !== '') {
     const state = {
       frameIndex: 0,
       storyBgMode: 'preset',
-      storyBgIndex: Math.floor(Math.random() * 5),
+      storyBgIndex: 0, // diacak saat DOMContentLoaded
       storyBgColor: '#0F2F24',
       storyLayoutIndex: Math.floor(Math.random() * 4), // Default acak (bukan Tegak)
       photos: [],
@@ -668,75 +670,243 @@ if (is_string($fileId) && $fileId !== '') {
       { name: 'Tegak',    s1: { x: 300, y: 960, deg: 0 },    s2: { x: 780, y: 960, deg: 0 },     w: 450 }
     ];
 
-    function drawSnowflakes(ctx, w, h, count, color, seed) {
-      const rand = mulberry32(seed);
+    // ==========================================================
+    // BACKGROUND STORY IG — gaya scrapbook / Canva
+    // Tiap tema punya 2 layer:
+    //   draw(ctx,w,h)       -> layer BELAKANG strip (background)
+    //   front(ctx,w,h,A)    -> layer DEPAN strip (stiker, tape, bunga, dll)
+    // A.p1(u,v) / A.p2(u,v) -> titik di strip 1 / 2 (u,v: -1..1, 0,0 = tengah)
+    // ==========================================================
+
+    function sbRand(seed) {
+      return function () {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function sbDate() {
+      return new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function sbAnchor(cfg, dw, dh) {
+      const t = (cfg.deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+      return (u, v) => {
+        const lx = (u * dw) / 2, ly = (v * dh) / 2;
+        return [cfg.x + lx * c - ly * s, cfg.y + lx * s + ly * c];
+      };
+    }
+
+    function sbText(ctx, txt, x, y, font, color, deg = 0, align = 'center', stroke = null) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((deg * Math.PI) / 180);
+      ctx.font = font;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'middle';
+      if (stroke) {
+        ctx.lineWidth = stroke.w; ctx.strokeStyle = stroke.c; ctx.lineJoin = 'round';
+        ctx.strokeText(txt, 0, 0);
+      }
       ctx.fillStyle = color;
-      for (let i = 0; i < count; i++) {
-        ctx.beginPath();
-        ctx.arc(rand() * w, rand() * h, 2 + rand() * 5, 0, Math.PI * 2);
-        ctx.fill();
+      ctx.fillText(txt, 0, 0);
+      ctx.restore();
+    }
+
+    function sbGrain(ctx, w, h, seed, alpha = 0.05, n = 5000) {
+      const r = sbRand(seed);
+      for (let i = 0; i < n; i++) {
+        ctx.fillStyle = r() > 0.5 ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+        ctx.fillRect(r() * w, r() * h, 1 + r() * 2.5, 1 + r() * 2.5);
       }
     }
 
-    function drawPineTree(ctx, cx, baseY, s) {
+    function sbSparkle(ctx, x, y, r, color, rot = 0) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.quadraticCurveTo(r * 0.12, -r * 0.12, r, 0);
+      ctx.quadraticCurveTo(r * 0.12, r * 0.12, 0, r);
+      ctx.quadraticCurveTo(-r * 0.12, r * 0.12, -r, 0);
+      ctx.quadraticCurveTo(-r * 0.12, -r * 0.12, 0, -r);
+      ctx.fill(); ctx.restore();
+    }
+
+    function sbStar(ctx, x, y, r, color, rot = 0, outline = 'rgba(0,0,0,0.18)') {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.fillStyle = color; ctx.strokeStyle = outline; ctx.lineWidth = r * 0.12; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.48 : r;
+        const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+
+    function sbHeart(ctx, x, y, s, color, rot = 0) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, 30);
+      ctx.bezierCurveTo(-60, -10, -30, -50, 0, -20);
+      ctx.bezierCurveTo(30, -50, 60, -10, 0, 30);
+      ctx.fill(); ctx.restore();
+    }
+
+    function sbCherry(ctx, x, y, s, rot = 0) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+      ctx.strokeStyle = '#3F7D3A'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-22, 30); ctx.quadraticCurveTo(-18, -20, 10, -50);
+      ctx.moveTo(24, 34); ctx.quadraticCurveTo(22, -15, 10, -50);
+      ctx.stroke();
+      ctx.fillStyle = '#4C9A3E';
+      ctx.beginPath(); ctx.ellipse(28, -52, 22, 9, -0.4, 0, Math.PI * 2); ctx.fill();
+      [[-22, 38], [24, 42]].forEach(([cx, cy]) => {
+        ctx.fillStyle = '#D91E36'; ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(cx - 8, cy - 9, 6, 4, -0.6, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function sbBow(ctx, x, y, s, color = '#F9A8C0', rot = 0) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+      ctx.fillStyle = color; ctx.strokeStyle = 'rgba(0,0,0,0.14)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(-4, 6); ctx.lineTo(-34, 62); ctx.lineTo(-14, 56); ctx.lineTo(-4, 70); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, 6); ctx.lineTo(34, 62); ctx.lineTo(14, 56); ctx.lineTo(4, 70); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-30, -46, -84, -34, -72, 4); ctx.bezierCurveTo(-64, 34, -26, 22, 0, 0); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(30, -46, 84, -34, 72, 4); ctx.bezierCurveTo(64, 34, 26, 22, 0, 0); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 13, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function sbDaisy(ctx, x, y, s, petal = '#FFFFFF', center = '#FACC15', n = 8, rot = 0) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+      ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = petal; ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 2;
+      for (let i = 0; i < n; i++) {
+        ctx.save(); ctx.rotate((i * Math.PI * 2) / n);
+        ctx.beginPath(); ctx.ellipse(0, -34, 15, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = center; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function sbRose(ctx, x, y, s, rot = 0) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+      ctx.fillStyle = '#3F6B3A';
+      ctx.beginPath(); ctx.ellipse(-48, 26, 30, 12, 0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(48, 30, 30, 12, -0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9B1B30'; ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#5E0F1E'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, 36 - i * 9, i * 1.3, i * 1.3 + 4.2); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.ellipse(-12, -14, 14, 8, -0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function sbTape(ctx, x, y, w, h, deg, color = 'rgba(253,224,160,0.85)') {
+      ctx.save(); ctx.translate(x, y); ctx.rotate((deg * Math.PI) / 180);
+      ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = color;
+      const n = Math.max(3, Math.round(h / 7));
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, -h / 2);
+      for (let i = 1; i <= n; i++) ctx.lineTo(w / 2 + (i % 2 ? -5 : 0), -h / 2 + (h * i) / n);
+      ctx.lineTo(-w / 2, h / 2);
+      for (let i = n - 1; i >= 0; i--) ctx.lineTo(-w / 2 + (i % 2 ? 5 : 0), -h / 2 + (h * i) / n);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    function sbPaper(ctx, x, y, w, h, deg, color, seed = 1, o = {}) {
+      const r = sbRand(seed), j = o.jag ?? 7, st = 18;
+      ctx.save(); ctx.translate(x, y); ctx.rotate((deg * Math.PI) / 180);
+      ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+      ctx.fillStyle = color; ctx.beginPath();
+      const hw = w / 2, hh = h / 2; let first = true;
+      const add = (px, py) => { if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py); };
+      for (let px = -hw; px <= hw; px += st) add(px, -hh + (r() - 0.5) * j * 2);
+      for (let py = -hh; py <= hh; py += st) add(hw + (r() - 0.5) * j * 2, py);
+      for (let px = hw; px >= -hw; px -= st) add(px, hh + (r() - 0.5) * j * 2);
+      for (let py = hh; py >= -hh; py -= st) add(-hw + (r() - 0.5) * j * 2, py);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    function sbCloud(ctx, x, y, s, color = '#FFFFFF') {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.shadowColor = 'rgba(60,120,200,0.25)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
+      ctx.fillStyle = color; ctx.beginPath();
+      [[-52, 14, 30], [-16, -6, 42], [28, 0, 38], [58, 16, 28]].forEach(([cx, cy, r]) => { ctx.moveTo(cx + r, cy); ctx.arc(cx, cy, r, 0, Math.PI * 2); });
+      ctx.fill(); ctx.fillRect(-52, 14, 110, 30);
+      ctx.restore();
+    }
+
+    function sbSpiral(ctx, x, y, r, color, lw = 8) {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath();
+      const max = Math.PI * 6;
+      for (let a = 0; a < max; a += 0.15) {
+        const rr = (r * a) / max, px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+        if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+
+    function sbWaves(ctx, w, h, c1, c2, period, amp, bandH) {
+      ctx.fillStyle = c1; ctx.fillRect(0, 0, w, h); ctx.fillStyle = c2;
+      for (let y0 = -bandH; y0 < h + bandH; y0 += bandH * 2) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 10) {
+          const y = y0 + amp * Math.sin((x / period) * Math.PI * 2);
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        for (let x = w; x >= 0; x -= 10) ctx.lineTo(x, y0 + bandH + amp * Math.sin((x / period) * Math.PI * 2));
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    function sbFilmBand(ctx, x, y, w, h, deg) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate((deg * Math.PI) / 180);
+      ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = '#E5E7EB';
+      for (let xx = -w / 2 + 14; xx < w / 2 - 14; xx += 26) {
+        ctx.fillRect(xx, -h / 2 + 8, 14, 10); ctx.fillRect(xx, h / 2 - 18, 14, 10);
+      }
+      const cw = h * 1.15; let k = 0;
+      for (let xx = -w / 2 + 10; xx < w / 2 - 10; xx += cw + 10, k++) {
+        ctx.fillStyle = ['#7C93B3', '#B8C6D9', '#5F7898'][k % 3];
+        ctx.fillRect(xx, -h / 2 + 28, cw, h - 56);
+      }
+      ctx.restore();
+    }
+
+    function sbSnow(ctx, w, h, count, color, seed) {
+      const r = sbRand(seed); ctx.fillStyle = color;
+      for (let i = 0; i < count; i++) { ctx.beginPath(); ctx.arc(r() * w, r() * h, 2 + r() * 5, 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    function sbPine(ctx, cx, baseY, s) {
       ctx.save(); ctx.translate(cx, baseY); ctx.scale(s, s);
       ctx.fillStyle = '#5C3A21'; ctx.fillRect(-16, -34, 32, 34);
-      [
-        { y: -30, w: 120, h: 95, col: '#14532D' },
-        { y: -88, w: 96,  h: 85, col: '#166534' },
-        { y: -140, w: 72, h: 75, col: '#15803D' }
-      ].forEach(l => {
-        ctx.fillStyle = l.col;
-        ctx.beginPath(); ctx.moveTo(0, l.y - l.h); ctx.lineTo(l.w / 2, l.y); ctx.lineTo(-l.w / 2, l.y); ctx.closePath(); ctx.fill();
+      [{ y: -30, w: 120, h: 95, col: '#14532D' }, { y: -88, w: 96, h: 85, col: '#166534' }, { y: -140, w: 72, h: 75, col: '#15803D' }].forEach(l => {
+        ctx.fillStyle = l.col; ctx.beginPath(); ctx.moveTo(0, l.y - l.h); ctx.lineTo(l.w / 2, l.y); ctx.lineTo(-l.w / 2, l.y); ctx.closePath(); ctx.fill();
       });
-      ctx.fillStyle = '#FACC15';
-      ctx.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const a1 = (i * 2 * Math.PI) / 5 - Math.PI / 2, a2 = a1 + Math.PI / 5;
-        const px = Math.cos(a1) * 18, py = -224 + Math.sin(a1) * 18;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        ctx.lineTo(Math.cos(a2) * 7, -224 + Math.sin(a2) * 7);
-      }
-      ctx.closePath(); ctx.fill();
+      sbStar(ctx, 0, -224, 22, '#FACC15', 0, 'rgba(0,0,0,0.1)');
       [[-28, -52, '#EF4444'], [26, -48, '#FACC15'], [-18, -110, '#FACC15'], [20, -104, '#EF4444'], [0, -160, '#EF4444']].forEach(([ox, oy, oc]) => {
         ctx.fillStyle = oc; ctx.beginPath(); ctx.arc(ox, oy, 7, 0, Math.PI * 2); ctx.fill();
       });
       ctx.restore();
     }
 
-    function drawSantaMotif(ctx, cx, cy, s) {
-      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
-      ctx.fillStyle = '#FDE2C8'; ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 18, 46, 0, Math.PI); ctx.fill();
-      ctx.fillStyle = '#FB7185'; ctx.beginPath(); ctx.arc(-20, 6, 7, 0, Math.PI * 2); ctx.arc(20, 6, 7, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#E11D48'; ctx.beginPath(); ctx.arc(0, 6, 8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#18181B'; ctx.beginPath(); ctx.arc(-14, -8, 4, 0, Math.PI * 2); ctx.arc(14, -8, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#DC2626';
-      ctx.beginPath(); ctx.moveTo(-46, -18); ctx.quadraticCurveTo(0, -95, 52, -45); ctx.lineTo(46, -18); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-48, -26, 96, 16);
-      ctx.beginPath(); ctx.arc(54, -44, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-
-    function drawReindeerMotif(ctx, cx, cy, s) {
-      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
-      ctx.strokeStyle = '#78350F'; ctx.lineWidth = 8; ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-22, -32); ctx.lineTo(-42, -78); ctx.moveTo(-32, -55); ctx.lineTo(-54, -58);
-      ctx.moveTo(22, -32); ctx.lineTo(42, -78); ctx.moveTo(32, -55); ctx.lineTo(54, -58);
-      ctx.stroke();
-      ctx.fillStyle = '#92400E';
-      ctx.beginPath(); ctx.ellipse(-42, -16, 16, 8, -0.4, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(42, -16, 16, 8, 0.4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#B45309'; ctx.beginPath(); ctx.ellipse(0, 6, 40, 44, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#FDE68A'; ctx.beginPath(); ctx.ellipse(0, 24, 24, 18, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.arc(0, 18, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#18181B'; ctx.beginPath(); ctx.arc(-15, -6, 4.5, 0, Math.PI * 2); ctx.arc(15, -6, 4.5, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-
-    function drawHolly(ctx, cx, cy, s) {
-      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+    function sbHolly(ctx, cx, cy, s, rot = 0) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(s, s);
       ctx.fillStyle = '#15803D';
       ctx.beginPath(); ctx.ellipse(-18, 4, 22, 10, -0.5, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(18, 4, 22, 10, 0.5, 0, Math.PI * 2); ctx.fill();
@@ -746,65 +916,276 @@ if (is_string($fileId) && $fileId !== '') {
     }
 
     const STORY_BGS = [
+      // 1. CHERRY POP — gelombang pink merah, ceri & pita
       {
-        id: 'tree', name: 'Pohon Natal', preview: '#0F2F24',
+        id: 'cherry', name: 'Cherry Pop',
+        draw: (ctx, w, h) => {
+          sbWaves(ctx, w, h, '#E8355D', '#F76B8A', 420, 40, 110);
+          sbGrain(ctx, w, h, 1, 0.05);
+          const r = sbRand(7);
+          for (let i = 0; i < 14; i++) sbHeart(ctx, r() * w, r() * h, 0.35 + r() * 0.3, 'rgba(255,255,255,0.35)', (r() - 0.5) * 0.8);
+          for (let i = 0; i < 10; i++) sbSparkle(ctx, r() * w, r() * h, 14 + r() * 16, '#FFE4EA');
+          sbText(ctx, 'Photo Booth', w / 2, 120, '400 118px Pacifico', '#FFF5F7', -2, 'center', { w: 14, c: '#9F1239' });
+          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#FFF5F7', 0);
+        },
+        front: (ctx, w, h, A) => {
+          sbBow(ctx, ...A.p1(-0.92, -0.98), 1.5, '#FBC4D4', -0.3);
+          sbBow(ctx, ...A.p2(0.92, -0.98), 1.5, '#FBC4D4', 0.3);
+          sbCherry(ctx, ...A.p1(-0.95, 0.98), 1.7, -0.2);
+          sbCherry(ctx, ...A.p2(0.95, 0.98), 1.7, 0.25);
+          sbSparkle(ctx, ...A.p1(1, 0.1), 30, '#FFFFFF');
+        }
+      },
+
+      // 2. NOIR STAR — hitam abu smoky, kertas sobek, bintang putih
+      {
+        id: 'noir', name: 'Noir Star',
+        draw: (ctx, w, h) => {
+          const g = ctx.createLinearGradient(0, 0, w, h);
+          g.addColorStop(0, '#101012'); g.addColorStop(0.5, '#2B2B2F'); g.addColorStop(1, '#0B0B0C');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+          const r = sbRand(5);
+          for (let i = 0; i < 7; i++) {
+            const x = r() * w, y = r() * h, rad = 250 + r() * 300;
+            const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+            rg.addColorStop(0, 'rgba(255,255,255,0.10)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+          }
+          sbGrain(ctx, w, h, 9, 0.06);
+          for (let i = 0; i < 12; i++) sbSparkle(ctx, r() * w, r() * h, 10 + r() * 16, 'rgba(255,255,255,0.7)');
+          sbPaper(ctx, w / 2, 120, 600, 130, -2, '#ECE9E2', 3, { jag: 8 });
+          sbText(ctx, 'photo booth', w / 2, 122, '700 96px Caveat', '#1C1C1E', -2);
+          sbText(ctx, sbDate(), w / 2, 1845, '600 50px Caveat', 'rgba(255,255,255,0.8)', 0);
+        },
+        front: (ctx, w, h, A) => {
+          sbTape(ctx, ...A.p1(0, -1), 170, 48, A.d1 - 6);
+          sbTape(ctx, ...A.p2(0, -1), 170, 48, A.d2 + 5);
+          sbStar(ctx, ...A.p1(-1, -0.55), 40, '#F5F5F5', -0.3);
+          sbStar(ctx, ...A.p2(1, 0.6), 46, '#F5F5F5', 0.3);
+          sbSparkle(ctx, ...A.p1(1, 0.2), 38, '#FFFFFF');
+          sbSparkle(ctx, ...A.p2(-1, -0.3), 30, '#FFFFFF');
+          sbSparkle(ctx, ...A.p2(-1, 0.85), 22, '#FFFFFF');
+        }
+      },
+
+      // 3. DENIM FILM — jeans, roll film, bintang emas
+      {
+        id: 'denim', name: 'Denim Film',
+        draw: (ctx, w, h) => {
+          ctx.fillStyle = '#3A5A80'; ctx.fillRect(0, 0, w, h);
+          ctx.lineWidth = 2; let k = 0;
+          for (let i = -h; i < w; i += 7, k++) {
+            ctx.strokeStyle = k % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.06)';
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + h, h); ctx.stroke();
+          }
+          const rg = ctx.createRadialGradient(w / 2, h / 2, 100, w / 2, h / 2, 1200);
+          rg.addColorStop(0, 'rgba(255,255,255,0.10)'); rg.addColorStop(1, 'rgba(0,0,30,0.35)');
+          ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+          sbGrain(ctx, w, h, 12, 0.05);
+          sbPaper(ctx, w / 2, 118, 640, 140, -2, '#F4F1EA', 11, { jag: 9 });
+          sbText(ctx, 'say cheese!', w / 2, 122, '400 84px "Permanent Marker"', '#1F2937', -2);
+          sbFilmBand(ctx, w / 2, 1830, 1300, 110, -1.5);
+        },
+        front: (ctx, w, h, A) => {
+          sbTape(ctx, ...A.p1(-0.1, -1), 160, 46, A.d1 - 8, 'rgba(255,255,255,0.7)');
+          sbTape(ctx, ...A.p2(0.1, -1), 160, 46, A.d2 + 8, 'rgba(255,255,255,0.7)');
+          sbStar(ctx, ...A.p2(0.98, 0.7), 62, '#F2B632', 0.3);
+          sbStar(ctx, ...A.p1(-1, 0.3), 36, '#F2B632', -0.4);
+          sbSparkle(ctx, ...A.p1(1, -0.4), 34, '#FFFFFF');
+          sbSparkle(ctx, ...A.p2(-1, 0.4), 26, '#FFFFFF');
+        }
+      },
+
+      // 4. VINTAGE PAPER — kertas koran, label burgundy, mawar, barcode
+      {
+        id: 'vintage', name: 'Vintage',
+        draw: (ctx, w, h) => {
+          ctx.fillStyle = '#E8DDC6'; ctx.fillRect(0, 0, w, h);
+          const r = sbRand(4);
+          for (let i = 0; i < 6; i++) {
+            const x = r() * w, y = r() * h, rad = 200 + r() * 250;
+            const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+            rg.addColorStop(0, 'rgba(120,80,30,0.14)'); rg.addColorStop(1, 'rgba(120,80,30,0)');
+            ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+          }
+          ctx.fillStyle = 'rgba(60,45,30,0.16)';
+          for (let y = 40; y < h; y += 26) {
+            let x = 30;
+            while (x < w - 30) { const ww = 20 + r() * 90; ctx.fillRect(x, y, ww, 6); x += ww + 14; }
+          }
+          sbGrain(ctx, w, h, 14, 0.05);
+          sbPaper(ctx, 120, 1820, 400, 140, 6, '#CDBB98', 2, { jag: 12 });
+          sbPaper(ctx, w - 130, 1800, 420, 150, -5, '#D8C8A8', 3, { jag: 12 });
+          sbPaper(ctx, w / 2, 120, 640, 120, 0, '#7A1F2B', 6, { jag: 3 });
+          ctx.save(); ctx.setLineDash([10, 8]); ctx.strokeStyle = '#F3E3D0'; ctx.lineWidth = 3;
+          ctx.strokeRect(w / 2 - 305, 120 - 45, 610, 90); ctx.restore();
+          sbText(ctx, 'PHOTO BOOTH', w / 2, 122, '800 62px "Playfair Display"', '#F6E9D8');
+          const r2 = sbRand(77);
+          sbPaper(ctx, w / 2, 1825, 560, 110, 0, '#F7EFE0', 8, { jag: 3 });
+          ctx.fillStyle = '#2B1B12';
+          let bx = w / 2 - 250;
+          while (bx < w / 2 + 250) { const bw = 2 + Math.floor(r2() * 7); ctx.fillRect(bx, 1785, bw, 70); bx += bw + 2 + Math.floor(r2() * 5); }
+        },
+        front: (ctx, w, h, A) => {
+          sbTape(ctx, ...A.p1(-0.7, -1), 150, 44, A.d1 - 10, 'rgba(190,160,110,0.78)');
+          sbTape(ctx, ...A.p2(0.7, -1), 150, 44, A.d2 + 10, 'rgba(190,160,110,0.78)');
+          sbRose(ctx, ...A.p2(0.95, 0.95), 1.4, 0.3);
+          sbRose(ctx, ...A.p1(-0.95, 0.9), 1.1, -0.3);
+        }
+      },
+
+      // 5. PEACH SUNSET — gradasi senja, ombak, hati
+      {
+        id: 'sunset', name: 'Peach Sunset',
+        draw: (ctx, w, h) => {
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, '#FFC9A3'); g.addColorStop(0.55, '#FF8FA3'); g.addColorStop(1, '#B25BD1');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(255,240,190,0.28)';
+          ctx.beginPath(); ctx.arc(0, 900, 200, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(w, 520, 180, 0, Math.PI * 2); ctx.fill();
+          for (let k = 0; k < 3; k++) {
+            ctx.fillStyle = `rgba(255,255,255,${0.10 + k * 0.07})`;
+            ctx.beginPath(); ctx.moveTo(0, h);
+            for (let x = 0; x <= w; x += 10) ctx.lineTo(x, 1700 + k * 55 + Math.sin(x / 170 + k * 1.7) * 26);
+            ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+          }
+          sbGrain(ctx, w, h, 21, 0.04);
+          const r = sbRand(31);
+          for (let i = 0; i < 12; i++) sbHeart(ctx, r() * w, r() * h, 0.3 + r() * 0.3, 'rgba(255,255,255,0.45)', (r() - 0.5));
+          for (let i = 0; i < 10; i++) sbSparkle(ctx, r() * w, r() * h, 12 + r() * 14, '#FFF4D6');
+          sbText(ctx, 'The Moment', w / 2, 120, '400 112px Pacifico', '#FFFFFF', -2, 'center', { w: 12, c: '#E05A7A' });
+          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#FFFFFF', 0);
+        },
+        front: (ctx, w, h, A) => {
+          sbHeart(ctx, ...A.p1(-0.95, -0.92), 1.2, '#FF5C8A', -0.3);
+          sbHeart(ctx, ...A.p2(0.95, 0.95), 1.4, '#FF5C8A', 0.3);
+          sbHeart(ctx, ...A.p2(-0.9, -0.97), 0.8, '#FFD1DC', -0.2);
+          sbTape(ctx, ...A.p1(0.4, -1), 150, 44, A.d1 + 6, 'rgba(255,226,236,0.85)');
+          sbTape(ctx, ...A.p2(0.4, 1), 150, 44, A.d2 - 6, 'rgba(255,226,236,0.85)');
+          sbSparkle(ctx, ...A.p1(1, 0.5), 32, '#FFFFFF');
+        }
+      },
+
+      // 6. DAISY POP — hijau cerah, bunga daisy, bintang kuning
+      {
+        id: 'daisy', name: 'Daisy Pop',
+        draw: (ctx, w, h) => {
+          ctx.fillStyle = '#16B26B'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(0,80,40,0.18)';
+          for (let y = 0, row = 0; y < h; y += 40, row++) for (let x = row % 2 ? 20 : 0; x < w; x += 40) { ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill(); }
+          const r = sbRand(41);
+          for (let i = 0; i < 8; i++) sbStar(ctx, r() * w, r() * h, 20 + r() * 18, '#FFD43B', r() * 2);
+          sbText(ctx, 'smile!', w / 2, 125, '400 130px "Permanent Marker"', '#FFFFFF', -3, 'center', { w: 16, c: '#0B6B3F' });
+          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#FFFFFF', 0);
+        },
+        front: (ctx, w, h, A) => {
+          sbDaisy(ctx, ...A.p1(-0.95, -0.95), 1.5);
+          sbDaisy(ctx, ...A.p2(0.95, 0.95), 1.6, '#FFFFFF', '#FACC15', 8, 0.2);
+          sbDaisy(ctx, ...A.p1(0.95, 0.9), 1.0, '#FF8FB1', '#FFD43B', 7);
+          sbDaisy(ctx, ...A.p2(-0.9, -0.95), 1.1, '#FFF3B0', '#F97316', 8);
+          sbStar(ctx, ...A.p1(1, -0.4), 34, '#FFD43B', 0.3);
+          sbStar(ctx, ...A.p2(-1, 0.5), 38, '#FFD43B', -0.3);
+        }
+      },
+
+      // 7. SKY CLOUDS — langit biru, awan
+      {
+        id: 'sky', name: 'Sky Clouds',
+        draw: (ctx, w, h) => {
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, '#6EB6FF'); g.addColorStop(0.55, '#BFE3FF'); g.addColorStop(1, '#F6FBFF');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+          sbCloud(ctx, 160, 320, 2.2, 'rgba(255,255,255,0.9)');
+          sbCloud(ctx, w - 150, 760, 2.4, 'rgba(255,255,255,0.9)');
+          sbCloud(ctx, 140, 1240, 2.0, 'rgba(255,255,255,0.95)');
+          sbCloud(ctx, w - 160, 1650, 2.3, 'rgba(255,255,255,0.95)');
+          const r = sbRand(51);
+          for (let i = 0; i < 14; i++) sbSparkle(ctx, r() * w, r() * h, 10 + r() * 16, i % 2 ? '#FFFFFF' : '#FFB3D1');
+          sbText(ctx, 'good vibes', w / 2, 120, '400 112px Pacifico', '#FFFFFF', -2, 'center', { w: 14, c: '#3B82F6' });
+          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#3B82F6', 0);
+        },
+        front: (ctx, w, h, A) => {
+          sbCloud(ctx, ...A.p1(-0.3, 1.06), 1.4);
+          sbCloud(ctx, ...A.p2(0.4, 1.06), 1.5);
+          sbCloud(ctx, ...A.p1(0.6, -1.06), 1.2);
+          sbSparkle(ctx, ...A.p1(1, 0.3), 38, '#FFB3D1');
+          sbSparkle(ctx, ...A.p2(-1, -0.4), 32, '#FFFFFF');
+          sbSparkle(ctx, ...A.p2(1, -0.7), 24, '#FFB3D1');
+        }
+      },
+
+      // 8. Y2K BLACK — hitam, dot grid, sparkle lilac
+      {
+        id: 'y2k', name: 'Y2K Black',
+        draw: (ctx, w, h) => {
+          ctx.fillStyle = '#060606'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(255,255,255,0.10)';
+          for (let y = 20; y < h; y += 36) for (let x = 20; x < w; x += 36) ctx.fillRect(x, y, 3, 3);
+          ctx.strokeStyle = 'rgba(196,181,253,0.28)'; ctx.lineWidth = 3;
+          [420, 520, 620].forEach(rad => { ctx.beginPath(); ctx.arc(w, 300, rad, 0, Math.PI * 2); ctx.stroke(); });
+          [380, 480].forEach(rad => { ctx.beginPath(); ctx.arc(0, 1650, rad, 0, Math.PI * 2); ctx.stroke(); });
+          const r = sbRand(61);
+          for (let i = 0; i < 14; i++) sbSparkle(ctx, r() * w, r() * h, 10 + r() * 18, i % 3 ? '#FFFFFF' : '#C4B5FD');
+          sbText(ctx, 'PHOTO BOOTH', w / 2, 115, '800 100px "Playfair Display"', '#FFFFFF');
+          sbText(ctx, 'Presented by : Studio Booth  •  ' + sbDate(), w / 2, 1845, '500 36px "Plus Jakarta Sans"', 'rgba(255,255,255,0.8)');
+        },
+        front: (ctx, w, h, A) => {
+          sbSparkle(ctx, ...A.p1(1, -0.9), 74, '#FFFFFF');
+          sbSparkle(ctx, ...A.p2(-1, 0.9), 84, '#C4B5FD');
+          sbSparkle(ctx, ...A.p1(-1, 0.4), 40, '#C4B5FD');
+          sbSparkle(ctx, ...A.p2(1, -0.5), 46, '#FFFFFF');
+          sbSparkle(ctx, ...A.p1(1, 0.05), 26, '#FFFFFF');
+        }
+      },
+
+      // 9. BLUE STRIPE — garis biru, spiral, hati
+      {
+        id: 'stripe', name: 'Blue Stripe',
+        draw: (ctx, w, h) => {
+          ctx.fillStyle = '#EAF4FF'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#BBDAFB';
+          for (let x = 0; x < w; x += 60) if ((x / 60) % 2 === 0) ctx.fillRect(x, 0, 30, h);
+          sbSpiral(ctx, 90, 330, 70, '#60A5FA');
+          sbSpiral(ctx, w - 90, 900, 80, '#93C5FD');
+          sbSpiral(ctx, 100, 1500, 75, '#60A5FA');
+          const r = sbRand(71);
+          for (let i = 0; i < 10; i++) sbHeart(ctx, r() * w, r() * h, 0.3 + r() * 0.25, 'rgba(96,165,250,0.55)', (r() - 0.5));
+          sbText(ctx, 'Stellar Studio', w / 2, 120, '400 100px Pacifico', '#E11D48', -2, 'center', { w: 16, c: '#FFFFFF' });
+          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#1D4ED8', 0, 'center', { w: 10, c: '#FFFFFF' });
+        },
+        front: (ctx, w, h, A) => {
+          sbHeart(ctx, ...A.p1(-0.95, -0.95), 1.1, '#EF4444', -0.3);
+          sbHeart(ctx, ...A.p2(0.95, 0.95), 1.3, '#3B82F6', 0.3);
+          sbSpiral(ctx, ...A.p2(0.9, -1.0), 50, '#2563EB', 7);
+          sbTape(ctx, ...A.p1(0.5, 1), 150, 44, A.d1 + 5, 'rgba(255,255,255,0.8)');
+          sbSparkle(ctx, ...A.p1(1, 0.3), 30, '#FFFFFF');
+        }
+      },
+
+      // 10. NATAL — tetap ada satu tema Natal
+      {
+        id: 'xmas', name: 'Natal',
         draw: (ctx, w, h) => {
           ctx.fillStyle = '#0F2F24'; ctx.fillRect(0, 0, w, h);
-          drawSnowflakes(ctx, w, h, 85, 'rgba(255,255,255,0.45)', 11);
-          drawPineTree(ctx, 145, h - 40, 1.35); drawPineTree(ctx, w - 135, 310, 0.95); drawHolly(ctx, 110, 120, 1.4);
-        }
-      },
-      {
-        id: 'santa', name: 'Santa Claus', preview: '#8B1325',
-        draw: (ctx, w, h) => {
-          ctx.fillStyle = '#8B1325'; ctx.fillRect(0, 0, w, h);
-          drawSnowflakes(ctx, w, h, 75, 'rgba(255,255,255,0.4)', 22);
-          drawSantaMotif(ctx, 130, 150, 1.35); drawSantaMotif(ctx, w - 130, h - 135, 1.35);
-          drawHolly(ctx, w - 110, 115, 1.3); drawHolly(ctx, 110, h - 105, 1.3);
-        }
-      },
-      {
-        id: 'reindeer', name: 'Rusa Natal', preview: '#FAF3E8',
-        draw: (ctx, w, h) => {
-          ctx.fillStyle = '#FAF3E8'; ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = '#D4AF37'; ctx.lineWidth = 10; ctx.strokeRect(24, 24, w - 48, h - 48);
-          drawSnowflakes(ctx, w, h, 50, 'rgba(212, 175, 55, 0.35)', 33);
-          drawReindeerMotif(ctx, w - 140, 165, 1.3); drawReindeerMotif(ctx, 140, h - 135, 1.3);
-          drawHolly(ctx, 120, 115, 1.4); drawHolly(ctx, w - 120, h - 105, 1.4);
-        }
-      },
-      {
-        id: 'winter', name: 'Malam Salju', preview: '#0B132B',
-        draw: (ctx, w, h) => {
-          ctx.fillStyle = '#0B132B'; ctx.fillRect(0, 0, w, h);
-          drawSnowflakes(ctx, w, h, 110, 'rgba(255,255,255,0.55)', 44);
-          ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(0, 75); ctx.quadraticCurveTo(w / 2, 165, w, 75); ctx.stroke();
-          const cols = ['#FACC15', '#EF4444', '#22C55E', '#38BDF8'];
-          for (let i = 1; i <= 11; i++) {
-            const t = i / 12, lx = t * w;
-            const ly = (1 - t) * (1 - t) * 75 + 2 * (1 - t) * t * 165 + t * t * 75;
-            ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(lx, ly + 10, 11, 0, Math.PI * 2); ctx.fill();
-          }
-          drawPineTree(ctx, 120, h - 25, 1.05); drawPineTree(ctx, w - 120, h - 25, 1.15);
-        }
-      },
-      {
-        id: 'candy', name: 'Candy Holly', preview: '#FDF8F3',
-        draw: (ctx, w, h) => {
-          ctx.fillStyle = '#FDF8F3'; ctx.fillRect(0, 0, w, h);
-          const sw = 24;
-          ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
-          for (let i = -h; i < w + h; i += sw * 2) {
-            ctx.fillStyle = '#DC2626';
-            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + sw, 0); ctx.lineTo(i + sw + h, h); ctx.lineTo(i + h, h); ctx.closePath(); ctx.fill();
-          }
-          ctx.fillStyle = '#FDF8F3'; ctx.fillRect(28, 28, w - 56, h - 56); ctx.restore();
-          drawHolly(ctx, 115, 110, 1.5); drawHolly(ctx, w - 115, 110, 1.5);
-          drawHolly(ctx, 115, h - 105, 1.5); drawHolly(ctx, w - 115, h - 105, 1.5);
+          sbSnow(ctx, w, h, 85, 'rgba(255,255,255,0.45)', 11);
+          sbGrain(ctx, w, h, 81, 0.04);
+          sbPine(ctx, 145, h - 40, 1.35); sbPine(ctx, w - 135, 330, 0.95);
+          sbText(ctx, 'Merry Christmas', w / 2, 120, '400 100px Pacifico', '#FFFFFF', -2, 'center', { w: 14, c: '#B91C1C' });
+          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#FDE68A', 0);
+        },
+        front: (ctx, w, h, A) => {
+          sbHolly(ctx, ...A.p1(-0.95, -0.95), 1.5, -0.3);
+          sbHolly(ctx, ...A.p2(0.95, 0.95), 1.6, 0.3);
+          sbHolly(ctx, ...A.p2(0.95, -0.95), 1.2, 0.2);
+          sbStar(ctx, ...A.p1(1, 0.2), 30, '#FACC15', 0.3);
         }
       }
     ];
+
+    // ==========================================================
+    // RENDER STRIP & STORY
+    // ==========================================================
 
     function renderSingleStrip(photosSlice, frameIndex, width = 1000) {
       const frame = FRAMES[frameIndex];
@@ -847,11 +1228,12 @@ if (is_string($fileId) && $fileId !== '') {
       c.width = storyW; c.height = storyH;
       const ctx = c.getContext('2d');
 
-      if (state.storyBgMode === 'custom') {
+      const bg = state.storyBgMode === 'custom' ? null : (STORY_BGS[state.storyBgIndex] || STORY_BGS[0]);
+      if (bg) {
+        bg.draw(ctx, storyW, storyH);
+      } else {
         ctx.fillStyle = state.storyBgColor || '#0F2F24';
         ctx.fillRect(0, 0, storyW, storyH);
-      } else {
-        (STORY_BGS[state.storyBgIndex] || STORY_BGS[0]).draw(ctx, storyW, storyH);
       }
 
       const layout = STORY_LAYOUTS[state.storyLayoutIndex] || STORY_LAYOUTS[0];
@@ -870,6 +1252,19 @@ if (is_string($fileId) && $fileId !== '') {
 
       drawRotatedStrip(strip1Canvas, layout.s1);
       drawRotatedStrip(strip2Canvas, layout.s2);
+
+      // Layer depan: stiker/tape/bunga yang menimpa strip
+      if (bg && bg.front) {
+        const A = {
+          p1: sbAnchor(layout.s1, drawW, drawH),
+          p2: sbAnchor(layout.s2, drawW, drawH),
+          d1: layout.s1.deg,
+          d2: layout.s2.deg
+        };
+        ctx.save();
+        bg.front(ctx, storyW, storyH, A);
+        ctx.restore();
+      }
       return c;
     }
 
@@ -962,12 +1357,22 @@ if (is_string($fileId) && $fileId !== '') {
         const active = state.storyBgMode === 'preset' && idx === state.storyBgIndex;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `flex flex-col items-center gap-1 p-1.5 border transition text-center ${
+        btn.className = `flex flex-col items-center gap-1 p-1 border transition text-center ${
           active ? 'border-2 border-zinc-900 bg-zinc-50' : 'border border-zinc-300 bg-white hover:border-zinc-400'
         }`;
-        const swatch = document.createElement('span');
-        swatch.className = 'w-full h-4 border border-zinc-300 block';
-        swatch.style.backgroundColor = bg.preview;
+
+        // Thumbnail asli dari background (di-cache supaya tidak digambar ulang)
+        if (!bg._thumb) {
+          const th = document.createElement('canvas');
+          th.width = 108; th.height = 192;
+          th.className = 'w-full h-auto border border-zinc-300 block';
+          const tc = th.getContext('2d');
+          tc.scale(0.1, 0.1);
+          try { bg.draw(tc, 1080, 1920); } catch (e) {}
+          bg._thumb = th;
+        }
+        const swatch = bg._thumb;
+
         const label = document.createElement('span');
         label.className = 'text-[10px] font-semibold text-zinc-700 truncate w-full';
         label.textContent = bg.name;
@@ -1066,6 +1471,14 @@ if (is_string($fileId) && $fileId !== '') {
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
+      // Pastikan font canvas sudah siap sebelum background digambar
+      await Promise.all([
+        '400 40px Pacifico', '700 40px Caveat', '400 40px "Permanent Marker"', '800 40px "Playfair Display"'
+      ].map(f => document.fonts.load(f))).catch(() => {});
+
+      // Tema background acak di setiap sesi
+      state.storyBgIndex = Math.floor(Math.random() * STORY_BGS.length);
+
       // Load 8 raw photos from session into Image objects
       state.photos = await Promise.all(RAW_PHOTOS.map(src => new Promise((resolve, reject) => {
         const img = new Image();
