@@ -687,10 +687,6 @@ if (is_string($fileId) && $fileId !== '') {
       };
     }
 
-    function sbDate() {
-      return new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    }
-
     function sbAnchor(cfg, dw, dh) {
       const t = (cfg.deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
       return (u, v) => {
@@ -925,8 +921,7 @@ if (is_string($fileId) && $fileId !== '') {
           const r = sbRand(7);
           for (let i = 0; i < 14; i++) sbHeart(ctx, r() * w, r() * h, 0.35 + r() * 0.3, 'rgba(255,255,255,0.35)', (r() - 0.5) * 0.8);
           for (let i = 0; i < 10; i++) sbSparkle(ctx, r() * w, r() * h, 14 + r() * 16, '#FFE4EA');
-          sbText(ctx, 'Photo Booth', w / 2, 120, '400 118px Pacifico', '#FFF5F7', -2, 'center', { w: 14, c: '#9F1239' });
-          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#FFF5F7', 0);
+          sbText(ctx, 'sweet memories', w / 2, 120, '400 108px Pacifico', '#FFF5F7', -2, 'center', { w: 14, c: '#9F1239' });
         },
         front: (ctx, w, h, A) => {
           sbBow(ctx, ...A.p1(-0.92, -0.98), 1.5, '#FBC4D4', -0.3);
@@ -937,7 +932,7 @@ if (is_string($fileId) && $fileId !== '') {
         }
       },
 
-      // 2. NOIR STAR — hitam abu smoky, kertas sobek, bintang putih
+      // 2. NOIR STAR — hitam abu smoky, bintang putih (tanpa judul)
       {
         id: 'noir', name: 'Noir Star',
         draw: (ctx, w, h) => {
@@ -953,9 +948,6 @@ if (is_string($fileId) && $fileId !== '') {
           }
           sbGrain(ctx, w, h, 9, 0.06);
           for (let i = 0; i < 12; i++) sbSparkle(ctx, r() * w, r() * h, 10 + r() * 16, 'rgba(255,255,255,0.7)');
-          sbPaper(ctx, w / 2, 120, 600, 130, -2, '#ECE9E2', 3, { jag: 8 });
-          sbText(ctx, 'photo booth', w / 2, 122, '700 96px Caveat', '#1C1C1E', -2);
-          sbText(ctx, sbDate(), w / 2, 1845, '600 50px Caveat', 'rgba(255,255,255,0.8)', 0);
         },
         front: (ctx, w, h, A) => {
           sbTape(ctx, ...A.p1(0, -1), 170, 48, A.d1 - 6);
@@ -1019,7 +1011,7 @@ if (is_string($fileId) && $fileId !== '') {
           sbPaper(ctx, w / 2, 120, 640, 120, 0, '#7A1F2B', 6, { jag: 3 });
           ctx.save(); ctx.setLineDash([10, 8]); ctx.strokeStyle = '#F3E3D0'; ctx.lineWidth = 3;
           ctx.strokeRect(w / 2 - 305, 120 - 45, 610, 90); ctx.restore();
-          sbText(ctx, 'PHOTO BOOTH', w / 2, 122, '800 62px "Playfair Display"', '#F6E9D8');
+          sbText(ctx, 'MEMORIES', w / 2, 122, '800 62px "Playfair Display"', '#F6E9D8');
           const r2 = sbRand(77);
           sbPaper(ctx, w / 2, 1825, 560, 110, 0, '#F7EFE0', 8, { jag: 3 });
           ctx.fillStyle = '#2B1B12';
@@ -1055,7 +1047,6 @@ if (is_string($fileId) && $fileId !== '') {
           for (let i = 0; i < 12; i++) sbHeart(ctx, r() * w, r() * h, 0.3 + r() * 0.3, 'rgba(255,255,255,0.45)', (r() - 0.5));
           for (let i = 0; i < 10; i++) sbSparkle(ctx, r() * w, r() * h, 12 + r() * 14, '#FFF4D6');
           sbText(ctx, 'The Moment', w / 2, 120, '400 112px Pacifico', '#FFFFFF', -2, 'center', { w: 12, c: '#E05A7A' });
-          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#FFFFFF', 0);
         },
         front: (ctx, w, h, A) => {
           sbHeart(ctx, ...A.p1(-0.95, -0.92), 1.2, '#FF5C8A', -0.3);
@@ -1077,7 +1068,6 @@ if (is_string($fileId) && $fileId !== '') {
           const r = sbRand(41);
           for (let i = 0; i < 8; i++) sbStar(ctx, r() * w, r() * h, 20 + r() * 18, '#FFD43B', r() * 2);
           sbText(ctx, 'smile!', w / 2, 125, '400 130px "Permanent Marker"', '#FFFFFF', -3, 'center', { w: 16, c: '#0B6B3F' });
-          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#FFFFFF', 0);
         },
         front: (ctx, w, h, A) => {
           sbDaisy(ctx, ...A.p1(-0.95, -0.95), 1.5);
@@ -1103,7 +1093,6 @@ if (is_string($fileId) && $fileId !== '') {
           const r = sbRand(51);
           for (let i = 0; i < 14; i++) sbSparkle(ctx, r() * w, r() * h, 10 + r() * 16, i % 2 ? '#FFFFFF' : '#FFB3D1');
           sbText(ctx, 'good vibes', w / 2, 120, '400 112px Pacifico', '#FFFFFF', -2, 'center', { w: 14, c: '#3B82F6' });
-          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#3B82F6', 0);
         },
         front: (ctx, w, h, A) => {
           sbCloud(ctx, ...A.p1(-0.3, 1.06), 1.4);
@@ -1115,7 +1104,7 @@ if (is_string($fileId) && $fileId !== '') {
         }
       },
 
-      // 8. Y2K BLACK — hitam, dot grid, sparkle lilac
+      // 8. Y2K BLACK — hitam, dot grid, sparkle lilac (tanpa judul)
       {
         id: 'y2k', name: 'Y2K Black',
         draw: (ctx, w, h) => {
@@ -1127,8 +1116,6 @@ if (is_string($fileId) && $fileId !== '') {
           [380, 480].forEach(rad => { ctx.beginPath(); ctx.arc(0, 1650, rad, 0, Math.PI * 2); ctx.stroke(); });
           const r = sbRand(61);
           for (let i = 0; i < 14; i++) sbSparkle(ctx, r() * w, r() * h, 10 + r() * 18, i % 3 ? '#FFFFFF' : '#C4B5FD');
-          sbText(ctx, 'PHOTO BOOTH', w / 2, 115, '800 100px "Playfair Display"', '#FFFFFF');
-          sbText(ctx, 'Presented by : Studio Booth  •  ' + sbDate(), w / 2, 1845, '500 36px "Plus Jakarta Sans"', 'rgba(255,255,255,0.8)');
         },
         front: (ctx, w, h, A) => {
           sbSparkle(ctx, ...A.p1(1, -0.9), 74, '#FFFFFF');
@@ -1139,7 +1126,7 @@ if (is_string($fileId) && $fileId !== '') {
         }
       },
 
-      // 9. BLUE STRIPE — garis biru, spiral, hati
+      // 9. BLUE STRIPE — garis biru, spiral, hati (tanpa judul)
       {
         id: 'stripe', name: 'Blue Stripe',
         draw: (ctx, w, h) => {
@@ -1151,8 +1138,6 @@ if (is_string($fileId) && $fileId !== '') {
           sbSpiral(ctx, 100, 1500, 75, '#60A5FA');
           const r = sbRand(71);
           for (let i = 0; i < 10; i++) sbHeart(ctx, r() * w, r() * h, 0.3 + r() * 0.25, 'rgba(96,165,250,0.55)', (r() - 0.5));
-          sbText(ctx, 'Stellar Studio', w / 2, 120, '400 100px Pacifico', '#E11D48', -2, 'center', { w: 16, c: '#FFFFFF' });
-          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#1D4ED8', 0, 'center', { w: 10, c: '#FFFFFF' });
         },
         front: (ctx, w, h, A) => {
           sbHeart(ctx, ...A.p1(-0.95, -0.95), 1.1, '#EF4444', -0.3);
@@ -1172,7 +1157,6 @@ if (is_string($fileId) && $fileId !== '') {
           sbGrain(ctx, w, h, 81, 0.04);
           sbPine(ctx, 145, h - 40, 1.35); sbPine(ctx, w - 135, 330, 0.95);
           sbText(ctx, 'Merry Christmas', w / 2, 120, '400 100px Pacifico', '#FFFFFF', -2, 'center', { w: 14, c: '#B91C1C' });
-          sbText(ctx, sbDate(), w / 2, 1845, '700 56px Caveat', '#FDE68A', 0);
         },
         front: (ctx, w, h, A) => {
           sbHolly(ctx, ...A.p1(-0.95, -0.95), 1.5, -0.3);
